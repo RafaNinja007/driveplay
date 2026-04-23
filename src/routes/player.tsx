@@ -94,7 +94,7 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, name: string, c
         return;
       }
       toast.success(`Tablet "${data.name}" conectado!`);
-      onPaired(data.token, data.name);
+      onPaired(data.token, data.name, data.code ?? code);
     } catch (err: any) {
       toast.error(err.message ?? "Erro de conexão");
     } finally {
@@ -128,7 +128,7 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, name: string, c
   );
 }
 
-function Player({ token, tabletName, onUnpair }: { token: string; tabletName: string; onUnpair: () => void }) {
+function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; tabletName: string; tabletCode: string; onUnpair: () => void }) {
   const [videos, setVideos] = useState<PlaylistVideo[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
