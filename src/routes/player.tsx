@@ -315,34 +315,38 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
   const isFullscreen = () => !!(document.fullscreenElement || (document as any).webkitFullscreenElement);
 
   const enterFullscreen = useCallback(async () => {
-    const el = document.documentElement as any;
-    const req =
-      el.requestFullscreen ||
-      el.webkitRequestFullscreen ||
-      el.webkitRequestFullScreen ||
-      el.mozRequestFullScreen ||
-      el.msRequestFullscreen;
+    const inIframe = window.self !== window.top;
 
-    if (!req) {
-      if (window.self !== window.top) {
-        window.open(window.location.href, "_blank", "noopener");
-        toast.info("Abra em nova aba para usar tela cheia (preview bloqueia).");
-      } else {
-        toast.error("Este navegador não suporta tela cheia.");
+    const tryRequest = async (el: any): Promise<boolean> => {
+      const req =
+        el?.requestFullscreen ||
+        el?.webkitRequestFullscreen ||
+        el?.webkitRequestFullScreen ||
+        el?.webkitEnterFullscreen ||
+        el?.mozRequestFullScreen ||
+        el?.msRequestFullscreen;
+      if (!req) return false;
+      try {
+        wantFullscreenRef.current = true;
+        await req.call(el);
+        return true;
+      } catch {
+        return false;
       }
-      return;
-    }
+    };
 
-    try {
-      wantFullscreenRef.current = true;
-      await req.call(el);
-    } catch (err: any) {
-      if (window.self !== window.top) {
-        window.open(window.location.href, "_blank", "noopener");
-        toast.info("Abra em nova aba para usar tela cheia (preview bloqueia).");
-      } else {
-        toast.error(`Tela cheia falhou: ${err?.message ?? "permissão negada"}`);
-      }
+    // 1) Try root element
+    if (await tryRequest(document.documentElement)) return;
+    // 2) Try the <video> element (works on iOS / some iframe contexts)
+    if (await tryRequest(videoRef.current)) return;
+
+    // 3) Fallback: open in a new tab where fullscreen is allowed
+    wantFullscreenRef.current = false;
+    if (inIframe) {
+      window.open(window.location.href, "_blank", "noopener");
+      toast.info("Abrindo em nova aba — o preview bloqueia tela cheia.");
+    } else {
+      toast.error("Tela cheia não permitida pelo navegador.");
     }
   }, []);
 
