@@ -253,11 +253,15 @@ function Overview() {
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={events.length === 0}>
             <Download className="mr-2 h-4 w-4" /> CSV
           </Button>
+          <Button size="sm" onClick={downloadPdf} disabled={events.length === 0 || downloadingPdf || loading}>
+            <Download className="mr-2 h-4 w-4" /> {downloadingPdf ? "Gerando..." : "PDF"}
+          </Button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div ref={reportRef} className="space-y-8 bg-background p-2">
+        {/* KPI Cards */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Stat icon={<PlayCircle />} label={`Plays (${range}d)`} value={playsInRange.toLocaleString("pt-BR")} />
         <Stat icon={<CheckCircle2 />} label="Taxa de conclusão" value={`${completionRate}%`} />
         <Stat icon={<Clock />} label="Tempo assistido" value={formatHours(totalWatchedSec)} />
