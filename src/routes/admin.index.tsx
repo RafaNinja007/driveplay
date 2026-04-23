@@ -469,7 +469,10 @@ function Overview() {
   );
 }
 
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
+type StatProps = { icon: React.ReactNode; label: string; value: string | number };
+
+function Stat(props: StatProps) {
+  const { icon, label, value } = props;
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
