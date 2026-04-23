@@ -495,7 +495,7 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
         <video
           ref={videoRef}
           key={current?.id}
-          src={current?.url}
+          src={current ? (localUrls[current.id] ?? current.url) : undefined}
           autoPlay
           muted
           playsInline
@@ -504,6 +504,17 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
           className="h-full w-full object-contain"
         />
       )}
+
+      {/* Download progress indicator */}
+      {downloading && (
+        <div className="pointer-events-none absolute bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-sm text-white backdrop-blur">
+          <div className="flex items-center gap-2">
+            <Download className="h-4 w-4 animate-pulse" />
+            <span>Baixando vídeo para uso offline… {downloading.pct}%</span>
+          </div>
+        </div>
+      )}
+      {!downloading && false && null}
 
       {/* Overlay controls */}
       <div
