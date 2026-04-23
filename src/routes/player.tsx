@@ -171,6 +171,52 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
     [token]
   );
 
+  // Hydrate cached blob URLs for the given playlist (no network)
+  const hydrateLocalUrls = useCallback(async (list: PlaylistVideo[]) => {
+    const next: Record<string, string> = { ...localUrlsRef.current };
+    for (const v of list) {
+      if (next[v.id]) continue;
+      const cached = await getCached(v.id);
+      if (cached) next[v.id] = URL.createObjectURL(cached.blob);
+    }
+    setLocalUrls(next);
+  }, []);
+
+  // Download anything missing or changed; prune removed
+  const syncCache = useCallback(async (list: PlaylistVideo[]) => {
+    if (!navigator.onLine) return;
+    for (const v of list) {
+      const cached = await getCached(v.id);
+      const stale = cached && v.hash && cached.hash && cached.hash !== v.hash;
+      if (cached && !stale) continue;
+      try {
+        setDownloading({ id: v.id, pct: 0 });
+        const saved = await saveVideo(v.id, v.url, v.hash, (loaded, total) => {
+          setDownloading({ id: v.id, pct: Math.round((loaded / total) * 100) });
+        });
+        // Refresh blob URL for this video
+        setLocalUrls((prev) => {
+          if (prev[v.id]) URL.revokeObjectURL(prev[v.id]);
+          return { ...prev, [v.id]: URL.createObjectURL(saved.blob) };
+        });
+      } catch (err) {
+        console.warn("Falha ao baixar vídeo", v.id, err);
+      }
+    }
+    setDownloading(null);
+    // Remove videos no longer in playlist
+    await pruneExcept(list.map((v) => v.id));
+    setLocalUrls((prev) => {
+      const keep = new Set(list.map((v) => v.id));
+      const next: Record<string, string> = {};
+      for (const [id, url] of Object.entries(prev)) {
+        if (keep.has(id)) next[id] = url;
+        else URL.revokeObjectURL(url);
+      }
+      return next;
+    });
+  }, []);
+
   const fetchPlaylist = useCallback(async () => {
     try {
       const res = await fetch("/api/public/playlist", { headers: authHeaders() });
@@ -187,6 +233,9 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
         playlistHashRef.current = hash;
         setVideos(newVideos);
         setCurrentIdx((idx) => (idx >= newVideos.length ? 0 : idx));
+        await hydrateLocalUrls(newVideos);
+        // fire-and-forget: download missing files
+        syncCache(newVideos);
       }
       setOnline(true);
     } catch {
@@ -194,7 +243,21 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
     } finally {
       setLoading(false);
     }
-  }, [authHeaders, onUnpair]);
+  }, [authHeaders, onUnpair, hydrateLocalUrls, syncCache]);
+
+  // Offline bootstrap: load playlist from cache when API is unreachable
+  const bootstrapFromCache = useCallback(async () => {
+    const ids = await listCachedIds();
+    if (ids.length === 0) return;
+    const list: PlaylistVideo[] = [];
+    for (let i = 0; i < ids.length; i++) {
+      const c = await getCached(ids[i]);
+      if (c) list.push({ id: c.id, title: "", url: c.url, duration: null, hash: c.hash, position: i });
+    }
+    setVideos(list);
+    await hydrateLocalUrls(list);
+    setLoading(false);
+  }, [hydrateLocalUrls]);
 
   const sendHeartbeat = useCallback(async () => {
     try {
