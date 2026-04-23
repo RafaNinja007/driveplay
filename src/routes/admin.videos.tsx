@@ -72,6 +72,7 @@ function VideosPage() {
 function VideoCard({ video, onChange }: { video: VideoRow; onChange: () => void }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(video.title);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const toggleActive = async () => {
     const { error } = await supabase.from("videos").update({ active: !video.active }).eq("id", video.id);
@@ -94,41 +95,63 @@ function VideoCard({ video, onChange }: { video: VideoRow; onChange: () => void 
   };
 
   return (
-    <Card className="flex items-center gap-4 p-4">
-      <video src={video.url} className="h-20 w-32 flex-none rounded bg-muted object-cover" muted />
-      <div className="min-w-0 flex-1">
-        {editing ? (
-          <div className="flex gap-2">
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} className="max-w-md" />
-            <Button size="sm" onClick={saveTitle}>Salvar</Button>
-            <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setTitle(video.title); }}>Cancelar</Button>
+    <>
+      <Card className="flex items-center gap-4 p-4 transition-colors hover:bg-accent/30">
+        <button
+          type="button"
+          onClick={() => setReportOpen(true)}
+          className="group relative h-20 w-32 flex-none overflow-hidden rounded bg-muted"
+          title="Ver relatório do vídeo"
+        >
+          <video src={video.url} className="h-full w-full object-cover" muted />
+          <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+            <BarChart3 className="h-6 w-6 text-white" />
           </div>
-        ) : (
+        </button>
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <div className="flex gap-2">
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} className="max-w-md" />
+              <Button size="sm" onClick={saveTitle}>Salvar</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setTitle(video.title); }}>Cancelar</Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setReportOpen(true)}
+                className="truncate font-medium text-foreground hover:underline"
+              >
+                {video.title}
+              </button>
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditing(true)}>
+                <Pencil className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+          <div className="mt-1 text-sm text-muted-foreground">
+            {video.duration_seconds ? `${Math.round(video.duration_seconds)}s` : "—"}
+            {" · "}
+            {video.size_bytes ? `${(video.size_bytes / 1024 / 1024).toFixed(1)} MB` : "—"}
+            {" · "}
+            {format(new Date(video.created_at), "dd/MM/yyyy HH:mm")}
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button size="sm" variant="outline" onClick={() => setReportOpen(true)}>
+            <BarChart3 className="mr-2 h-4 w-4" />Relatório
+          </Button>
           <div className="flex items-center gap-2">
-            <h3 className="truncate font-medium text-foreground">{video.title}</h3>
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditing(true)}>
-              <Pencil className="h-3 w-3" />
-            </Button>
+            <Switch checked={video.active} onCheckedChange={toggleActive} id={`act-${video.id}`} />
+            <Label htmlFor={`act-${video.id}`} className="text-sm">{video.active ? "Ativo" : "Inativo"}</Label>
           </div>
-        )}
-        <div className="mt-1 text-sm text-muted-foreground">
-          {video.duration_seconds ? `${Math.round(video.duration_seconds)}s` : "—"}
-          {" · "}
-          {video.size_bytes ? `${(video.size_bytes / 1024 / 1024).toFixed(1)} MB` : "—"}
-          {" · "}
-          {format(new Date(video.created_at), "dd/MM/yyyy HH:mm")}
+          <Button size="icon" variant="ghost" onClick={remove}>
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
         </div>
-      </div>
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <Switch checked={video.active} onCheckedChange={toggleActive} id={`act-${video.id}`} />
-          <Label htmlFor={`act-${video.id}`} className="text-sm">{video.active ? "Ativo" : "Inativo"}</Label>
-        </div>
-        <Button size="icon" variant="ghost" onClick={remove}>
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
-      </div>
-    </Card>
+      </Card>
+      <VideoReportDialog video={video} open={reportOpen} onOpenChange={setReportOpen} />
+    </>
   );
 }
 
