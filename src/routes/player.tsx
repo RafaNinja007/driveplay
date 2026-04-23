@@ -305,9 +305,13 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
   }, [authHeaders]);
 
   useEffect(() => {
-    fetchPlaylist();
-    sendHeartbeat();
-  }, [fetchPlaylist, sendHeartbeat]);
+    // Boot from cache first (offline-friendly), then try network
+    (async () => {
+      await bootstrapFromCache();
+      fetchPlaylist();
+      sendHeartbeat();
+    })();
+  }, [bootstrapFromCache, fetchPlaylist, sendHeartbeat]);
 
   useEffect(() => {
     const sync = window.setInterval(fetchPlaylist, intervals.sync * 1000);
