@@ -97,11 +97,18 @@ function TabletsPage() {
               <TabletIcon className="h-5 w-5 text-muted-foreground" />
             </div>
             <div className="min-w-0 flex-1">
-              <Input
-                defaultValue={t.name}
-                onBlur={(e) => e.target.value !== t.name && rename(t.id, e.target.value)}
-                className="h-8 w-full max-w-xs border-transparent bg-transparent px-2 font-medium hover:border-input"
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  defaultValue={t.name}
+                  onBlur={(e) => e.target.value !== t.name && rename(t.id, e.target.value)}
+                  className="h-8 w-full max-w-xs border-transparent bg-transparent px-2 font-medium hover:border-input"
+                />
+                {codesByTablet[t.id] && (
+                  <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-foreground">
+                    {codesByTablet[t.id]}
+                  </span>
+                )}
+              </div>
               <div className="mt-1 flex flex-wrap items-center gap-3 px-2 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <span className={`h-2 w-2 rounded-full ${isOnline(t.last_seen_at) ? "bg-green-500" : "bg-muted-foreground/40"}`} />
