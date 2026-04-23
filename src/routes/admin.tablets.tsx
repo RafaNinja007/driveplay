@@ -29,15 +29,22 @@ interface Group { id: string; name: string; }
 function TabletsPage() {
   const [tablets, setTablets] = useState<Tablet[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [codesByTablet, setCodesByTablet] = useState<Record<string, string>>({});
   const [, setTick] = useState(0);
 
   const load = async () => {
-    const [t, g] = await Promise.all([
+    const [t, g, c] = await Promise.all([
       supabase.from("tablets").select("*").order("name"),
       supabase.from("groups").select("*").order("name"),
+      supabase.from("pairing_codes").select("code, tablet_id").not("tablet_id", "is", null),
     ]);
     setTablets(t.data ?? []);
     setGroups(g.data ?? []);
+    const map: Record<string, string> = {};
+    (c.data ?? []).forEach((row: any) => {
+      if (row.tablet_id) map[row.tablet_id] = row.code;
+    });
+    setCodesByTablet(map);
   };
 
   useEffect(() => {
