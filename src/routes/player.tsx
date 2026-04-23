@@ -3,8 +3,9 @@ import { useEffect, useRef, useState, useCallback, FormEvent } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Maximize, RefreshCw, LogOut, Wifi, WifiOff } from "lucide-react";
+import { Maximize, RefreshCw, LogOut, Wifi, WifiOff, Download } from "lucide-react";
 import { toast } from "sonner";
+import { getCached, saveVideo, pruneExcept, listCachedIds } from "@/lib/videoCache";
 
 export const Route = createFileRoute("/player")({
   component: PlayerPage,
@@ -130,6 +131,8 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, name: string, c
 
 function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; tabletName: string; tabletCode: string; onUnpair: () => void }) {
   const [videos, setVideos] = useState<PlaylistVideo[]>([]);
+  const [localUrls, setLocalUrls] = useState<Record<string, string>>({});
+  const [downloading, setDownloading] = useState<{ id: string; pct: number } | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [showOverlay, setShowOverlay] = useState(true);
@@ -148,8 +151,17 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
   const playlistHashRef = useRef<string>("");
   const wantFullscreenRef = useRef(false);
   const unlockOpenRef = useRef(false);
+  const localUrlsRef = useRef<Record<string, string>>({});
 
   useEffect(() => { unlockOpenRef.current = unlockOpen; }, [unlockOpen]);
+  useEffect(() => { localUrlsRef.current = localUrls; }, [localUrls]);
+
+  // Cleanup blob URLs on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(localUrlsRef.current).forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, []);
 
   const authHeaders = useCallback(
     (extra: Record<string, string> = {}) => ({
@@ -158,6 +170,52 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
     }),
     [token]
   );
+
+  // Hydrate cached blob URLs for the given playlist (no network)
+  const hydrateLocalUrls = useCallback(async (list: PlaylistVideo[]) => {
+    const next: Record<string, string> = { ...localUrlsRef.current };
+    for (const v of list) {
+      if (next[v.id]) continue;
+      const cached = await getCached(v.id);
+      if (cached) next[v.id] = URL.createObjectURL(cached.blob);
+    }
+    setLocalUrls(next);
+  }, []);
+
+  // Download anything missing or changed; prune removed
+  const syncCache = useCallback(async (list: PlaylistVideo[]) => {
+    if (!navigator.onLine) return;
+    for (const v of list) {
+      const cached = await getCached(v.id);
+      const stale = cached && v.hash && cached.hash && cached.hash !== v.hash;
+      if (cached && !stale) continue;
+      try {
+        setDownloading({ id: v.id, pct: 0 });
+        const saved = await saveVideo(v.id, v.url, v.hash, (loaded, total) => {
+          setDownloading({ id: v.id, pct: Math.round((loaded / total) * 100) });
+        });
+        // Refresh blob URL for this video
+        setLocalUrls((prev) => {
+          if (prev[v.id]) URL.revokeObjectURL(prev[v.id]);
+          return { ...prev, [v.id]: URL.createObjectURL(saved.blob) };
+        });
+      } catch (err) {
+        console.warn("Falha ao baixar vídeo", v.id, err);
+      }
+    }
+    setDownloading(null);
+    // Remove videos no longer in playlist
+    await pruneExcept(list.map((v) => v.id));
+    setLocalUrls((prev) => {
+      const keep = new Set(list.map((v) => v.id));
+      const next: Record<string, string> = {};
+      for (const [id, url] of Object.entries(prev)) {
+        if (keep.has(id)) next[id] = url;
+        else URL.revokeObjectURL(url);
+      }
+      return next;
+    });
+  }, []);
 
   const fetchPlaylist = useCallback(async () => {
     try {
@@ -175,6 +233,9 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
         playlistHashRef.current = hash;
         setVideos(newVideos);
         setCurrentIdx((idx) => (idx >= newVideos.length ? 0 : idx));
+        await hydrateLocalUrls(newVideos);
+        // fire-and-forget: download missing files
+        syncCache(newVideos);
       }
       setOnline(true);
     } catch {
@@ -182,7 +243,21 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
     } finally {
       setLoading(false);
     }
-  }, [authHeaders, onUnpair]);
+  }, [authHeaders, onUnpair, hydrateLocalUrls, syncCache]);
+
+  // Offline bootstrap: load playlist from cache when API is unreachable
+  const bootstrapFromCache = useCallback(async () => {
+    const ids = await listCachedIds();
+    if (ids.length === 0) return;
+    const list: PlaylistVideo[] = [];
+    for (let i = 0; i < ids.length; i++) {
+      const c = await getCached(ids[i]);
+      if (c) list.push({ id: c.id, title: "", url: c.url, duration: null, hash: c.hash, position: i });
+    }
+    setVideos(list);
+    await hydrateLocalUrls(list);
+    setLoading(false);
+  }, [hydrateLocalUrls]);
 
   const sendHeartbeat = useCallback(async () => {
     try {
@@ -230,9 +305,13 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
   }, [authHeaders]);
 
   useEffect(() => {
-    fetchPlaylist();
-    sendHeartbeat();
-  }, [fetchPlaylist, sendHeartbeat]);
+    // Boot from cache first (offline-friendly), then try network
+    (async () => {
+      await bootstrapFromCache();
+      fetchPlaylist();
+      sendHeartbeat();
+    })();
+  }, [bootstrapFromCache, fetchPlaylist, sendHeartbeat]);
 
   useEffect(() => {
     const sync = window.setInterval(fetchPlaylist, intervals.sync * 1000);
@@ -416,7 +495,7 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
         <video
           ref={videoRef}
           key={current?.id}
-          src={current?.url}
+          src={current ? (localUrls[current.id] ?? current.url) : undefined}
           autoPlay
           muted
           playsInline
@@ -425,6 +504,17 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
           className="h-full w-full object-contain"
         />
       )}
+
+      {/* Download progress indicator */}
+      {downloading && (
+        <div className="pointer-events-none absolute bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-sm text-white backdrop-blur">
+          <div className="flex items-center gap-2">
+            <Download className="h-4 w-4 animate-pulse" />
+            <span>Baixando vídeo para uso offline… {downloading.pct}%</span>
+          </div>
+        </div>
+      )}
+      
 
       {/* Overlay controls */}
       <div
