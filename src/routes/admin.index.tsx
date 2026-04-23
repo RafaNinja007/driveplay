@@ -58,6 +58,8 @@ type Range = 7 | 30 | 90;
 function Overview() {
   const [range, setRange] = useState<Range>(7);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
 
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [tablets, setTablets] = useState<TabletRow[]>([]);
