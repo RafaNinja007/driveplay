@@ -29,15 +29,22 @@ interface Group { id: string; name: string; }
 function TabletsPage() {
   const [tablets, setTablets] = useState<Tablet[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [codesByTablet, setCodesByTablet] = useState<Record<string, string>>({});
   const [, setTick] = useState(0);
 
   const load = async () => {
-    const [t, g] = await Promise.all([
+    const [t, g, c] = await Promise.all([
       supabase.from("tablets").select("*").order("name"),
       supabase.from("groups").select("*").order("name"),
+      supabase.from("pairing_codes").select("code, tablet_id").not("tablet_id", "is", null),
     ]);
     setTablets(t.data ?? []);
     setGroups(g.data ?? []);
+    const map: Record<string, string> = {};
+    (c.data ?? []).forEach((row: any) => {
+      if (row.tablet_id) map[row.tablet_id] = row.code;
+    });
+    setCodesByTablet(map);
   };
 
   useEffect(() => {
@@ -90,11 +97,18 @@ function TabletsPage() {
               <TabletIcon className="h-5 w-5 text-muted-foreground" />
             </div>
             <div className="min-w-0 flex-1">
-              <Input
-                defaultValue={t.name}
-                onBlur={(e) => e.target.value !== t.name && rename(t.id, e.target.value)}
-                className="h-8 w-full max-w-xs border-transparent bg-transparent px-2 font-medium hover:border-input"
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  defaultValue={t.name}
+                  onBlur={(e) => e.target.value !== t.name && rename(t.id, e.target.value)}
+                  className="h-8 w-full max-w-xs border-transparent bg-transparent px-2 font-medium hover:border-input"
+                />
+                {codesByTablet[t.id] && (
+                  <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-foreground">
+                    {codesByTablet[t.id]}
+                  </span>
+                )}
+              </div>
               <div className="mt-1 flex flex-wrap items-center gap-3 px-2 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <span className={`h-2 w-2 rounded-full ${isOnline(t.last_seen_at) ? "bg-green-500" : "bg-muted-foreground/40"}`} />
