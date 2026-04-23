@@ -298,10 +298,36 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
   };
 
   const enterFullscreen = async () => {
+    const el = document.documentElement as any;
+    const req =
+      el.requestFullscreen ||
+      el.webkitRequestFullscreen ||
+      el.webkitRequestFullScreen ||
+      el.mozRequestFullScreen ||
+      el.msRequestFullscreen;
+
+    if (!req) {
+      // Provavelmente rodando dentro de um iframe sem permissão (preview).
+      // Abre em uma aba nova onde o fullscreen funciona normalmente.
+      if (window.self !== window.top) {
+        window.open(window.location.href, "_blank", "noopener");
+        toast.info("Abra em nova aba para usar tela cheia (preview bloqueia).");
+      } else {
+        toast.error("Este navegador não suporta tela cheia.");
+      }
+      return;
+    }
+
     try {
-      await document.documentElement.requestFullscreen();
-    } catch {
-      toast.error("Tela cheia não disponível");
+      await req.call(el);
+    } catch (err: any) {
+      // Em iframes sem allow="fullscreen" o navegador rejeita aqui.
+      if (window.self !== window.top) {
+        window.open(window.location.href, "_blank", "noopener");
+        toast.info("Abra em nova aba para usar tela cheia (preview bloqueia).");
+      } else {
+        toast.error(`Tela cheia falhou: ${err?.message ?? "permissão negada"}`);
+      }
     }
   };
 
