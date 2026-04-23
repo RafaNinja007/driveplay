@@ -121,6 +121,10 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
   const [showOverlay, setShowOverlay] = useState(true);
   const [intervals, setIntervals] = useState({ sync: 60, heartbeat: 30 });
   const [loading, setLoading] = useState(true);
+  const [kioskPassword, setKioskPassword] = useState<string>("1234");
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockReason, setUnlockReason] = useState<"exit_fullscreen" | "unpair">("exit_fullscreen");
+  const [pwInput, setPwInput] = useState("");
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const eventQueueRef = useRef<QueuedEvent[]>([]);
@@ -128,8 +132,11 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
   const overlayTimerRef = useRef<number | null>(null);
   const wakeLockRef = useRef<any>(null);
   const playlistHashRef = useRef<string>("");
+  const wantFullscreenRef = useRef(false);
+  const unlockOpenRef = useRef(false);
 
-  // Auth header helper
+  useEffect(() => { unlockOpenRef.current = unlockOpen; }, [unlockOpen]);
+
   const authHeaders = useCallback(
     (extra: Record<string, string> = {}) => ({
       Authorization: `Bearer ${token}`,
@@ -138,7 +145,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     [token]
   );
 
-  // Fetch playlist
   const fetchPlaylist = useCallback(async () => {
     try {
       const res = await fetch("/api/public/playlist", { headers: authHeaders() });
@@ -154,7 +160,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
       if (hash !== playlistHashRef.current) {
         playlistHashRef.current = hash;
         setVideos(newVideos);
-        // If current index out of bounds, reset
         setCurrentIdx((idx) => (idx >= newVideos.length ? 0 : idx));
       }
       setOnline(true);
@@ -165,7 +170,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     }
   }, [authHeaders, onUnpair]);
 
-  // Heartbeat
   const sendHeartbeat = useCallback(async () => {
     try {
       let battery: number | undefined;
@@ -184,6 +188,9 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
         if (data.sync_interval && data.heartbeat_interval) {
           setIntervals({ sync: data.sync_interval, heartbeat: data.heartbeat_interval });
         }
+        if (typeof data.kiosk_password === "string" && data.kiosk_password.length > 0) {
+          setKioskPassword(data.kiosk_password);
+        }
         setOnline(true);
       }
     } catch {
@@ -191,7 +198,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     }
   }, [authHeaders]);
 
-  // Flush events
   const flushEvents = useCallback(async () => {
     if (eventQueueRef.current.length === 0) return;
     const batch = eventQueueRef.current.slice(0, 100);
@@ -209,7 +215,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     }
   }, [authHeaders]);
 
-  // Initial load + intervals
   useEffect(() => {
     fetchPlaylist();
     sendHeartbeat();
@@ -227,7 +232,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     };
   }, [intervals, fetchPlaylist, sendHeartbeat, flushEvents]);
 
-  // Online/offline
   useEffect(() => {
     const on = () => setOnline(true);
     const off = () => setOnline(false);
@@ -239,7 +243,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     };
   }, []);
 
-  // Wake lock
   const requestWakeLock = useCallback(async () => {
     try {
       const nav = navigator as any;
@@ -260,12 +263,10 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [requestWakeLock]);
 
-  // Track started_at for current video
   useEffect(() => {
     startedAtRef.current = new Date().toISOString();
   }, [currentIdx, videos]);
 
-  // Overlay auto-hide
   const showAndHideOverlay = useCallback(() => {
     setShowOverlay(true);
     if (overlayTimerRef.current) window.clearTimeout(overlayTimerRef.current);
@@ -282,7 +283,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     };
   }, [showAndHideOverlay]);
 
-  // Video ended handler
   const handleEnded = () => {
     const v = videos[currentIdx];
     const vid = videoRef.current;
@@ -297,7 +297,10 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     setCurrentIdx((idx) => (videos.length === 0 ? 0 : (idx + 1) % videos.length));
   };
 
-  const enterFullscreen = async () => {
+  // ---- Fullscreen + kiosk lock ----
+  const isFullscreen = () => !!(document.fullscreenElement || (document as any).webkitFullscreenElement);
+
+  const enterFullscreen = useCallback(async () => {
     const el = document.documentElement as any;
     const req =
       el.requestFullscreen ||
@@ -307,8 +310,6 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
       el.msRequestFullscreen;
 
     if (!req) {
-      // Provavelmente rodando dentro de um iframe sem permissão (preview).
-      // Abre em uma aba nova onde o fullscreen funciona normalmente.
       if (window.self !== window.top) {
         window.open(window.location.href, "_blank", "noopener");
         toast.info("Abra em nova aba para usar tela cheia (preview bloqueia).");
@@ -319,15 +320,66 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
     }
 
     try {
+      wantFullscreenRef.current = true;
       await req.call(el);
     } catch (err: any) {
-      // Em iframes sem allow="fullscreen" o navegador rejeita aqui.
       if (window.self !== window.top) {
         window.open(window.location.href, "_blank", "noopener");
         toast.info("Abra em nova aba para usar tela cheia (preview bloqueia).");
       } else {
         toast.error(`Tela cheia falhou: ${err?.message ?? "permissão negada"}`);
       }
+    }
+  }, []);
+
+  // Detect fullscreen exit -> require password
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!isFullscreen() && wantFullscreenRef.current && !unlockOpenRef.current) {
+        setUnlockReason("exit_fullscreen");
+        setPwInput("");
+        setUnlockOpen(true);
+      }
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+    };
+  }, []);
+
+  const requestUnpair = () => {
+    setUnlockReason("unpair");
+    setPwInput("");
+    setUnlockOpen(true);
+  };
+
+  const handleUnlock = (e: FormEvent) => {
+    e.preventDefault();
+    if (pwInput !== kioskPassword) {
+      toast.error("Senha incorreta");
+      setPwInput("");
+      return;
+    }
+    setUnlockOpen(false);
+    if (unlockReason === "unpair") {
+      wantFullscreenRef.current = false;
+      if (isFullscreen()) document.exitFullscreen?.().catch(() => {});
+      onUnpair();
+    } else {
+      // user authorized leaving fullscreen — disable auto re-enter
+      wantFullscreenRef.current = false;
+      toast.success("Tela cheia desbloqueada");
+    }
+  };
+
+  const handleUnlockCancel = () => {
+    setUnlockOpen(false);
+    setPwInput("");
+    // If they were trying to exit fullscreen without password, force back in
+    if (unlockReason === "exit_fullscreen" && wantFullscreenRef.current && !isFullscreen()) {
+      enterFullscreen();
     }
   };
 
@@ -379,18 +431,45 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
             <Button size="sm" variant="secondary" onClick={enterFullscreen}>
               <Maximize className="h-4 w-4 mr-1" /> Tela cheia
             </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              onClick={() => {
-                if (confirm("Desconectar este tablet?")) onUnpair();
-              }}
-            >
-              <LogOut className="h-4 w-4 mr-1" /> Trocar
+            <Button size="sm" variant="destructive" onClick={requestUnpair}>
+              <LogOut className="h-4 w-4 mr-1" /> Sair
             </Button>
           </div>
         </div>
       </div>
+
+      {/* Kiosk unlock modal */}
+      {unlockOpen && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <Card className="w-full max-w-sm p-6">
+            <h2 className="text-xl font-semibold text-foreground">Desbloqueio do tablet</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {unlockReason === "unpair"
+                ? "Digite a senha para desconectar este tablet."
+                : "Digite a senha para sair da tela cheia."}
+            </p>
+            <form onSubmit={handleUnlock} className="mt-4 space-y-3">
+              <Input
+                type="password"
+                value={pwInput}
+                onChange={(e) => setPwInput(e.target.value)}
+                placeholder="Senha"
+                autoFocus
+                inputMode="numeric"
+                className="text-center text-lg tracking-widest"
+              />
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" className="flex-1" onClick={handleUnlockCancel}>
+                  Cancelar
+                </Button>
+                <Button type="submit" className="flex-1" disabled={pwInput.length === 0}>
+                  Desbloquear
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
