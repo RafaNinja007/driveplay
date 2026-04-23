@@ -34,28 +34,41 @@ interface QueuedEvent {
 function PlayerPage() {
   const [token, setToken] = useState<string | null>(null);
   const [tabletName, setTabletName] = useState<string | null>(null);
+  const [tabletCode, setTabletCode] = useState<string | null>(null);
 
   useEffect(() => {
     setToken(localStorage.getItem(TOKEN_KEY));
     setTabletName(localStorage.getItem(NAME_KEY));
+    setTabletCode(localStorage.getItem(CODE_KEY));
   }, []);
 
-  const handlePaired = (t: string, name: string) => {
+  const handlePaired = (t: string, name: string, code: string) => {
     localStorage.setItem(TOKEN_KEY, t);
     localStorage.setItem(NAME_KEY, name);
+    localStorage.setItem(CODE_KEY, code);
     setToken(t);
     setTabletName(name);
+    setTabletCode(code);
   };
 
   const handleUnpair = () => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(NAME_KEY);
+    localStorage.removeItem(CODE_KEY);
     setToken(null);
     setTabletName(null);
+    setTabletCode(null);
   };
 
   if (!token) return <PairingScreen onPaired={handlePaired} />;
-  return <Player token={token} tabletName={tabletName ?? "Tablet"} onUnpair={handleUnpair} />;
+  return (
+    <Player
+      token={token}
+      tabletName={tabletName ?? "Tablet"}
+      tabletCode={tabletCode ?? ""}
+      onUnpair={handleUnpair}
+    />
+  );
 }
 
 function PairingScreen({ onPaired }: { onPaired: (token: string, name: string) => void }) {
