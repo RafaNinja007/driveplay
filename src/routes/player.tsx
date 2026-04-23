@@ -13,6 +13,7 @@ export const Route = createFileRoute("/player")({
 const APP_VERSION = "1.0.0";
 const TOKEN_KEY = "tablet_token";
 const NAME_KEY = "tablet_name";
+const CODE_KEY = "tablet_code";
 
 interface PlaylistVideo {
   id: string;
