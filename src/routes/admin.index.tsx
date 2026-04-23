@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toPng } from "html-to-image";
+import jsPDF from "jspdf";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -55,6 +58,8 @@ type Range = 7 | 30 | 90;
 function Overview() {
   const [range, setRange] = useState<Range>(7);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
 
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [tablets, setTablets] = useState<TabletRow[]>([]);
@@ -183,6 +188,53 @@ function Overview() {
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
   };
 
+  const downloadPdf = async () => {
+    const node = reportRef.current;
+    if (!node) return;
+    setDownloadingPdf(true);
+    try {
+      const dataUrl = await toPng(node, {
+        pixelRatio: 2,
+        backgroundColor: "#ffffff",
+        cacheBust: true,
+        width: node.scrollWidth,
+        height: node.scrollHeight,
+      });
+
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise((res) => (img.onload = res));
+
+      const imgWidth = pageWidth;
+      const imgHeight = (img.height * imgWidth) / img.width;
+
+      let heightLeft = imgHeight;
+      let position = 0;
+
+      pdf.addImage(dataUrl, "PNG", 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(dataUrl, "PNG", 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+
+      pdf.save(`estatisticas-${range}d-${format(new Date(), "yyyyMMdd-HHmm")}.pdf`);
+      toast.success("PDF gerado com sucesso");
+    } catch (err) {
+      console.error(err);
+      toast.error("Erro ao gerar PDF");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -201,11 +253,15 @@ function Overview() {
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={events.length === 0}>
             <Download className="mr-2 h-4 w-4" /> CSV
           </Button>
+          <Button size="sm" onClick={downloadPdf} disabled={events.length === 0 || downloadingPdf || loading}>
+            <Download className="mr-2 h-4 w-4" /> {downloadingPdf ? "Gerando..." : "PDF"}
+          </Button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div ref={reportRef} className="space-y-8 bg-background p-2">
+        {/* KPI Cards */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Stat icon={<PlayCircle />} label={`Plays (${range}d)`} value={playsInRange.toLocaleString("pt-BR")} />
         <Stat icon={<CheckCircle2 />} label="Taxa de conclusão" value={`${completionRate}%`} />
         <Stat icon={<Clock />} label="Tempo assistido" value={formatHours(totalWatchedSec)} />
@@ -408,6 +464,7 @@ function Overview() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }
