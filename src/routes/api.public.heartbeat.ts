@@ -24,7 +24,12 @@ export const Route = createFileRoute("/api/public/heartbeat")({
         let body: any = {};
         try { body = await request.json(); } catch { /* empty body ok */ }
 
-        const update: Record<string, any> = { last_seen_at: new Date().toISOString() };
+        const update: {
+          last_seen_at: string;
+          battery_level?: number;
+          cache_progress?: number;
+          app_version?: string;
+        } = { last_seen_at: new Date().toISOString() };
         if (typeof body.battery === "number") update.battery_level = Math.max(0, Math.min(100, Math.round(body.battery)));
         if (typeof body.cache_progress === "number") update.cache_progress = Math.max(0, Math.min(100, Math.round(body.cache_progress)));
         if (typeof body.app_version === "string") update.app_version = body.app_version.slice(0, 32);
