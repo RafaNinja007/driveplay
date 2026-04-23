@@ -9,38 +9,212 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as PlayerRouteImport } from './routes/player'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminVideosRouteImport } from './routes/admin.videos'
+import { Route as AdminTabletsRouteImport } from './routes/admin.tablets'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminGroupsRouteImport } from './routes/admin.groups'
+import { Route as ApiPublicPlaylistRouteImport } from './routes/api.public.playlist'
+import { Route as ApiPublicPairRouteImport } from './routes/api.public.pair'
+import { Route as ApiPublicHeartbeatRouteImport } from './routes/api.public.heartbeat'
+import { Route as ApiPublicEventsRouteImport } from './routes/api.public.events'
 
+const PlayerRoute = PlayerRouteImport.update({
+  id: '/player',
+  path: '/player',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVideosRoute = AdminVideosRouteImport.update({
+  id: '/videos',
+  path: '/videos',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTabletsRoute = AdminTabletsRouteImport.update({
+  id: '/tablets',
+  path: '/tablets',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminGroupsRoute = AdminGroupsRouteImport.update({
+  id: '/groups',
+  path: '/groups',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ApiPublicPlaylistRoute = ApiPublicPlaylistRouteImport.update({
+  id: '/api/public/playlist',
+  path: '/api/public/playlist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPairRoute = ApiPublicPairRouteImport.update({
+  id: '/api/public/pair',
+  path: '/api/public/pair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHeartbeatRoute = ApiPublicHeartbeatRouteImport.update({
+  id: '/api/public/heartbeat',
+  path: '/api/public/heartbeat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicEventsRoute = ApiPublicEventsRouteImport.update({
+  id: '/api/public/events',
+  path: '/api/public/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/player': typeof PlayerRoute
+  '/admin/groups': typeof AdminGroupsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tablets': typeof AdminTabletsRoute
+  '/admin/videos': typeof AdminVideosRoute
+  '/admin/': typeof AdminIndexRoute
+  '/api/public/events': typeof ApiPublicEventsRoute
+  '/api/public/heartbeat': typeof ApiPublicHeartbeatRoute
+  '/api/public/pair': typeof ApiPublicPairRoute
+  '/api/public/playlist': typeof ApiPublicPlaylistRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/player': typeof PlayerRoute
+  '/admin/groups': typeof AdminGroupsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tablets': typeof AdminTabletsRoute
+  '/admin/videos': typeof AdminVideosRoute
+  '/admin': typeof AdminIndexRoute
+  '/api/public/events': typeof ApiPublicEventsRoute
+  '/api/public/heartbeat': typeof ApiPublicHeartbeatRoute
+  '/api/public/pair': typeof ApiPublicPairRoute
+  '/api/public/playlist': typeof ApiPublicPlaylistRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/player': typeof PlayerRoute
+  '/admin/groups': typeof AdminGroupsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tablets': typeof AdminTabletsRoute
+  '/admin/videos': typeof AdminVideosRoute
+  '/admin/': typeof AdminIndexRoute
+  '/api/public/events': typeof ApiPublicEventsRoute
+  '/api/public/heartbeat': typeof ApiPublicHeartbeatRoute
+  '/api/public/pair': typeof ApiPublicPairRoute
+  '/api/public/playlist': typeof ApiPublicPlaylistRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/player'
+    | '/admin/groups'
+    | '/admin/settings'
+    | '/admin/tablets'
+    | '/admin/videos'
+    | '/admin/'
+    | '/api/public/events'
+    | '/api/public/heartbeat'
+    | '/api/public/pair'
+    | '/api/public/playlist'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/auth'
+    | '/player'
+    | '/admin/groups'
+    | '/admin/settings'
+    | '/admin/tablets'
+    | '/admin/videos'
+    | '/admin'
+    | '/api/public/events'
+    | '/api/public/heartbeat'
+    | '/api/public/pair'
+    | '/api/public/playlist'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/player'
+    | '/admin/groups'
+    | '/admin/settings'
+    | '/admin/tablets'
+    | '/admin/videos'
+    | '/admin/'
+    | '/api/public/events'
+    | '/api/public/heartbeat'
+    | '/api/public/pair'
+    | '/api/public/playlist'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  PlayerRoute: typeof PlayerRoute
+  ApiPublicEventsRoute: typeof ApiPublicEventsRoute
+  ApiPublicHeartbeatRoute: typeof ApiPublicHeartbeatRoute
+  ApiPublicPairRoute: typeof ApiPublicPairRoute
+  ApiPublicPlaylistRoute: typeof ApiPublicPlaylistRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/player': {
+      id: '/player'
+      path: '/player'
+      fullPath: '/player'
+      preLoaderRoute: typeof PlayerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,12 +222,109 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/videos': {
+      id: '/admin/videos'
+      path: '/videos'
+      fullPath: '/admin/videos'
+      preLoaderRoute: typeof AdminVideosRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/tablets': {
+      id: '/admin/tablets'
+      path: '/tablets'
+      fullPath: '/admin/tablets'
+      preLoaderRoute: typeof AdminTabletsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/groups': {
+      id: '/admin/groups'
+      path: '/groups'
+      fullPath: '/admin/groups'
+      preLoaderRoute: typeof AdminGroupsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/api/public/playlist': {
+      id: '/api/public/playlist'
+      path: '/api/public/playlist'
+      fullPath: '/api/public/playlist'
+      preLoaderRoute: typeof ApiPublicPlaylistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/pair': {
+      id: '/api/public/pair'
+      path: '/api/public/pair'
+      fullPath: '/api/public/pair'
+      preLoaderRoute: typeof ApiPublicPairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/heartbeat': {
+      id: '/api/public/heartbeat'
+      path: '/api/public/heartbeat'
+      fullPath: '/api/public/heartbeat'
+      preLoaderRoute: typeof ApiPublicHeartbeatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/events': {
+      id: '/api/public/events'
+      path: '/api/public/events'
+      fullPath: '/api/public/events'
+      preLoaderRoute: typeof ApiPublicEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface AdminRouteChildren {
+  AdminGroupsRoute: typeof AdminGroupsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminTabletsRoute: typeof AdminTabletsRoute
+  AdminVideosRoute: typeof AdminVideosRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminGroupsRoute: AdminGroupsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminTabletsRoute: AdminTabletsRoute,
+  AdminVideosRoute: AdminVideosRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
+  AuthRoute: AuthRoute,
+  PlayerRoute: PlayerRoute,
+  ApiPublicEventsRoute: ApiPublicEventsRoute,
+  ApiPublicHeartbeatRoute: ApiPublicHeartbeatRoute,
+  ApiPublicPairRoute: ApiPublicPairRoute,
+  ApiPublicPlaylistRoute: ApiPublicPlaylistRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}
