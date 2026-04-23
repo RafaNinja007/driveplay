@@ -1,100 +1,43 @@
 
-# Sistema de Propaganda em Tablets — Plano (100% Lovable)
+# Implementar "Modo Tablet" funcional em `/player`
 
-Tudo construído aqui: **painel admin web** + **app player web (PWA)** que roda no navegador do tablet em modo tela cheia, com cache offline dos vídeos.
+Hoje `/player` é só um placeholder. Vou transformá-lo no app player real, que pede o código de pareamento e já começa a tocar os vídeos do grupo em loop, com sync automático.
 
----
+## O que será construído
 
-## ⚠️ Sobre o "bloqueio total" do tablet
-O navegador não consegue, sozinho, impedir o usuário de sair do app (isso só um APK nativo faria). Para chegar perto disso usando só web, o plano combina:
-- **PWA instalada na tela inicial** + **modo tela cheia (Fullscreen API)** + **wake lock** (tela não apaga).
-- **Senha para sair**: qualquer tentativa de sair do fullscreen / minimizar dispara um overlay de senha que bloqueia a tela e só libera com a senha correta.
-- **Instruções de configuração no Android** (modo "Fixar tela" / Screen Pinning nativo do Android — ativado uma vez nas configs do tablet) que, combinado com a PWA, dá um bloqueio efetivamente equivalente a um kiosk. Vou te entregar um passo a passo.
+### 1. Tela de pareamento (primeiro acesso)
+- Formulário grande com input para o código de 6 dígitos.
+- Botão "Conectar tablet" → chama `POST /api/public/pair` (já existe).
+- Em sucesso: salva `tablet_id` + `token` em `localStorage` e entra no modo player.
+- Mensagens de erro claras (código inválido/expirado).
 
-Esta é a melhor solução possível 100% dentro do Lovable.
+### 2. Modo player (após pareado)
+- Busca a playlist via `GET /api/public/playlist` usando o token salvo.
+- Baixa a lista de vídeos e toca **um após o outro em loop infinito** (`<video autoPlay muted playsInline>` + `onEnded` avança para o próximo, volta ao 0 ao fim).
+- Botão "Entrar em tela cheia" (Fullscreen API) — exigido pelo navegador, precisa de gesto do usuário.
+- **Wake Lock** para impedir a tela de apagar.
+- **Atualização automática**: a cada X segundos (intervalo de `app_settings.sync_interval_seconds`) refaz `GET /playlist` e, se a lista mudou, atualiza sem interromper o vídeo atual.
+- **Heartbeat** periódico (`POST /api/public/heartbeat`) com bateria (Battery API quando disponível) e versão do app, para o painel mostrar online.
+- **Eventos de play**: ao terminar cada vídeo, enfileira evento (`video_id`, `started_at`, `watched_seconds`, `completed`) e envia em lote via `POST /api/public/events`. Se offline, mantém na fila e tenta de novo no próximo ciclo.
 
----
+### 3. Cabeçalho discreto no player
+- Pequeno indicador no canto (nome do tablet + status online/offline + botão "Trocar tablet" que limpa o `localStorage` e volta para a tela de pareamento). Só aparece ao mover o mouse / tocar a tela; some sozinho.
 
-## Parte 1 — Painel Admin Web
+### 4. Ajustes nos endpoints existentes (somente se necessário)
+- `GET /api/public/playlist` precisa aceitar o token do tablet no header `Authorization: Bearer <token>` e devolver a playlist do grupo daquele tablet. Vou conferir o código atual e ajustar para ler o token corretamente e atualizar `last_seen_at`.
+- `POST /api/public/heartbeat` e `POST /api/public/events` idem (autenticação por token).
 
-### Autenticação
-- Login admin único (Lovable Cloud Auth, email + senha).
+### 5. Botão "Modo Tablet" no menu admin
+- Adicionar item no `AdminLayout` (sidebar) com link para `/player`, abrindo em **nova aba** (`target="_blank"`), para o admin testar/configurar um tablet sem perder a sessão.
 
-### Vídeos
-- Upload (MP4 ~30s) para Storage.
-- Lista com preview, duração, tamanho, status (ativo/inativo), data.
-- Editar título, ativar/desativar, excluir.
+## O que NÃO entra agora (Fase 2 completa)
+- Cache offline real dos vídeos (Service Worker + IndexedDB) — fica para o passo seguinte; nesta entrega o player toca direto da URL e atualiza ao reconectar.
+- Overlay de senha de kiosk — fica para o passo seguinte.
+- PWA installable (manifest + SW) — passo seguinte.
 
-### Grupos (playlists)
-- Criar grupos (ex: "Zona Sul", "Centro").
-- Atribuir vídeos a cada grupo e definir ordem do loop.
-- Cada tablet pertence a 1 grupo.
+Esta entrega já cumpre o pedido: **clicar em "Modo Tablet" → digitar o código → começar a tocar e atualizar automaticamente quando o admin mudar a playlist.**
 
-### Tablets
-- Lista: nome, grupo, último sync, online/offline, bateria, % do cache baixado.
-- **Pareamento por código de 6 dígitos** gerado no painel.
-- Renomear, mover de grupo, remover.
-
-### Configurações
-- Senha global de desbloqueio do modo kiosk.
-- Intervalo de sync e de envio de estatísticas.
-
-### Dashboard de Estatísticas
-- KPIs: plays totais, tempo total assistido, tablets online, vídeos ativos.
-- **Gráfico de plays por dia** (7/30 dias).
-- **Ranking de vídeos** mais tocados.
-- **Tempo médio assistido** e **% de conclusão** por vídeo.
-- Detalhe por tablet: histórico do que tocou, quando, por quanto tempo.
-- Filtros por período, grupo e tablet.
-- **Exportação CSV**.
-
----
-
-## Parte 2 — App Player (PWA, rota separada)
-
-Rota tipo `/player` que roda nos tablets. Ao abrir pela 1ª vez:
-1. Pede o **código de pareamento** → recebe token do tablet.
-2. Pede para **instalar como PWA** (atalho na tela inicial).
-3. Pede permissão de fullscreen e wake lock.
-
-### Funcionamento
-- **Loop infinito** dos vídeos do grupo, um após o outro.
-- **Download local** dos vídeos via Service Worker + Cache Storage / IndexedDB → reproduz **100% offline**.
-- Quando online (em background): baixa vídeos novos, remove os desativados, envia eventos pendentes.
-- **Fullscreen + wake lock** sempre ativos.
-- **Sair do fullscreen → overlay de senha** cobre a tela inteira; só destrava com a senha definida no painel.
-- Heartbeat periódico (bateria, versão, status) → painel mostra online/offline.
-- Registra cada play (vídeo, início, segundos assistidos, completou s/n) → envia em lote quando houver internet.
-
----
-
-## Parte 3 — API interna
-
-Endpoints públicos com token de tablet:
-- `POST /api/public/pair` — código → token.
-- `GET /api/public/playlist` — lista de vídeos do grupo (id, url, ordem, hash).
-- `POST /api/public/heartbeat` — status do tablet.
-- `POST /api/public/events` — lote de eventos de visualização.
-
-Vídeos servidos do Storage via URL.
-
----
-
-## Modelo de dados
-- `videos` (id, title, url, duration, size, active)
-- `groups` (id, name)
-- `group_videos` (group_id, video_id, order)
-- `tablets` (id, name, group_id, token, last_seen, battery, cache_progress)
-- `pairing_codes` (code, expires_at, used)
-- `playback_events` (tablet_id, video_id, started_at, watched_seconds, completed)
-- `settings` (kiosk_password, sync_interval)
-- Tabela `user_roles` para o admin.
-
----
-
-## Fases de entrega
-1. **Auth + gestão de vídeos, grupos e tablets + pareamento + API**
-2. **App Player PWA com cache offline, loop, fullscreen, senha e envio de eventos**
-3. **Dashboard de estatísticas com gráficos, filtros e exportação CSV**
-
-Aprovando, começo pela Fase 1.
+## Arquivos
+- `src/routes/player.tsx` — substituído pela implementação real (pareamento + player + sync + heartbeat + eventos).
+- `src/routes/api.public.playlist.ts`, `api.public.heartbeat.ts`, `api.public.events.ts` — revisão da autenticação por token (ajustes mínimos se preciso).
+- `src/components/AdminLayout.tsx` — novo item "Modo Tablet" abrindo `/player` em nova aba.
