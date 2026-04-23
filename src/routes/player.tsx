@@ -131,6 +131,8 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, name: string, c
 
 function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; tabletName: string; tabletCode: string; onUnpair: () => void }) {
   const [videos, setVideos] = useState<PlaylistVideo[]>([]);
+  const [localUrls, setLocalUrls] = useState<Record<string, string>>({});
+  const [downloading, setDownloading] = useState<{ id: string; pct: number } | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [showOverlay, setShowOverlay] = useState(true);
@@ -149,8 +151,17 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
   const playlistHashRef = useRef<string>("");
   const wantFullscreenRef = useRef(false);
   const unlockOpenRef = useRef(false);
+  const localUrlsRef = useRef<Record<string, string>>({});
 
   useEffect(() => { unlockOpenRef.current = unlockOpen; }, [unlockOpen]);
+  useEffect(() => { localUrlsRef.current = localUrls; }, [localUrls]);
+
+  // Cleanup blob URLs on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(localUrlsRef.current).forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, []);
 
   const authHeaders = useCallback(
     (extra: Record<string, string> = {}) => ({
