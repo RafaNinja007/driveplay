@@ -71,7 +71,7 @@ function PlayerPage() {
   );
 }
 
-function PairingScreen({ onPaired }: { onPaired: (token: string, name: string) => void }) {
+function PairingScreen({ onPaired }: { onPaired: (token: string, name: string, code: string) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
 
