@@ -3,8 +3,9 @@ import { useEffect, useRef, useState, useCallback, FormEvent } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Maximize, RefreshCw, LogOut, Wifi, WifiOff } from "lucide-react";
+import { Maximize, RefreshCw, LogOut, Wifi, WifiOff, Download } from "lucide-react";
 import { toast } from "sonner";
+import { getCached, saveVideo, pruneExcept, listCachedIds } from "@/lib/videoCache";
 
 export const Route = createFileRoute("/player")({
   component: PlayerPage,
