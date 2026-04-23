@@ -8,8 +8,9 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Upload, Trash2, Pencil } from "lucide-react";
+import { Upload, Trash2, Pencil, BarChart3 } from "lucide-react";
 import { format } from "date-fns";
+import { VideoReportDialog } from "@/components/VideoReportDialog";
 
 export const Route = createFileRoute("/admin/videos")({
   component: VideosPage,
