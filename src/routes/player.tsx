@@ -13,6 +13,7 @@ export const Route = createFileRoute("/player")({
 const APP_VERSION = "1.0.0";
 const TOKEN_KEY = "tablet_token";
 const NAME_KEY = "tablet_name";
+const CODE_KEY = "tablet_code";
 
 interface PlaylistVideo {
   id: string;
@@ -33,31 +34,44 @@ interface QueuedEvent {
 function PlayerPage() {
   const [token, setToken] = useState<string | null>(null);
   const [tabletName, setTabletName] = useState<string | null>(null);
+  const [tabletCode, setTabletCode] = useState<string | null>(null);
 
   useEffect(() => {
     setToken(localStorage.getItem(TOKEN_KEY));
     setTabletName(localStorage.getItem(NAME_KEY));
+    setTabletCode(localStorage.getItem(CODE_KEY));
   }, []);
 
-  const handlePaired = (t: string, name: string) => {
+  const handlePaired = (t: string, name: string, code: string) => {
     localStorage.setItem(TOKEN_KEY, t);
     localStorage.setItem(NAME_KEY, name);
+    localStorage.setItem(CODE_KEY, code);
     setToken(t);
     setTabletName(name);
+    setTabletCode(code);
   };
 
   const handleUnpair = () => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(NAME_KEY);
+    localStorage.removeItem(CODE_KEY);
     setToken(null);
     setTabletName(null);
+    setTabletCode(null);
   };
 
   if (!token) return <PairingScreen onPaired={handlePaired} />;
-  return <Player token={token} tabletName={tabletName ?? "Tablet"} onUnpair={handleUnpair} />;
+  return (
+    <Player
+      token={token}
+      tabletName={tabletName ?? "Tablet"}
+      tabletCode={tabletCode ?? ""}
+      onUnpair={handleUnpair}
+    />
+  );
 }
 
-function PairingScreen({ onPaired }: { onPaired: (token: string, name: string) => void }) {
+function PairingScreen({ onPaired }: { onPaired: (token: string, name: string, code: string) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -80,7 +94,7 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, name: string) =
         return;
       }
       toast.success(`Tablet "${data.name}" conectado!`);
-      onPaired(data.token, data.name);
+      onPaired(data.token, data.name, data.code ?? code);
     } catch (err: any) {
       toast.error(err.message ?? "Erro de conexão");
     } finally {
@@ -114,7 +128,7 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, name: string) =
   );
 }
 
-function Player({ token, tabletName, onUnpair }: { token: string; tabletName: string; onUnpair: () => void }) {
+function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; tabletName: string; tabletCode: string; onUnpair: () => void }) {
   const [videos, setVideos] = useState<PlaylistVideo[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
@@ -418,6 +432,11 @@ function Player({ token, tabletName, onUnpair }: { token: string; tabletName: st
           <div className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-sm text-white backdrop-blur">
             {online ? <Wifi className="h-4 w-4 text-green-400" /> : <WifiOff className="h-4 w-4 text-red-400" />}
             <span className="font-medium">{tabletName}</span>
+            {tabletCode && (
+              <span className="rounded bg-white/15 px-2 py-0.5 font-mono text-xs tracking-wider">
+                {tabletCode}
+              </span>
+            )}
             {videos.length > 0 && (
               <span className="text-white/60">
                 · {currentIdx + 1}/{videos.length}
