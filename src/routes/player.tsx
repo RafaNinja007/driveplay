@@ -514,7 +514,7 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
           </div>
         </div>
       )}
-      {!downloading && false && null}
+      
 
       {/* Overlay controls */}
       <div
