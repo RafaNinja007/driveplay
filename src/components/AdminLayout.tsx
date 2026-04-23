@@ -71,6 +71,15 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
+          <a
+            href="/player"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 flex items-center gap-3 rounded-md border border-dashed border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+          >
+            <Play className="h-4 w-4" />
+            Modo Tablet
+          </a>
         </nav>
         <div className="border-t border-border p-3">
           <div className="mb-2 truncate px-3 text-xs text-muted-foreground">{user?.email}</div>
