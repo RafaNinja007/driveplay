@@ -2,7 +2,7 @@ import { ReactNode, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Monitor, Video, Users, Tablet, Settings, BarChart3, LogOut } from "lucide-react";
+import { Monitor, Video, Users, Tablet, Settings, BarChart3, LogOut, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const nav = [
