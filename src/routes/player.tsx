@@ -432,6 +432,11 @@ function Player({ token, tabletName, tabletCode, onUnpair }: { token: string; ta
           <div className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-sm text-white backdrop-blur">
             {online ? <Wifi className="h-4 w-4 text-green-400" /> : <WifiOff className="h-4 w-4 text-red-400" />}
             <span className="font-medium">{tabletName}</span>
+            {tabletCode && (
+              <span className="rounded bg-white/15 px-2 py-0.5 font-mono text-xs tracking-wider">
+                {tabletCode}
+              </span>
+            )}
             {videos.length > 0 && (
               <span className="text-white/60">
                 · {currentIdx + 1}/{videos.length}
