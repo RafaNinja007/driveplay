@@ -49,6 +49,7 @@ export const Route = createFileRoute("/api/public/heartbeat")({
           ok: true,
           sync_interval: settings?.sync_interval_seconds ?? 60,
           heartbeat_interval: settings?.heartbeat_interval_seconds ?? 30,
+          kiosk_password: settings?.kiosk_password ?? "1234",
         });
       },
     },
