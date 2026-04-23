@@ -168,36 +168,43 @@ export function VideoReportDialog({
     if (!reportRef.current) return;
     setGenerating(true);
     try {
-      const { default: html2canvas } = await import("html2canvas");
+      const { toPng } = await import("html-to-image");
       const { default: jsPDF } = await import("jspdf");
 
-      const canvas = await html2canvas(reportRef.current, {
-        scale: 2,
+      const node = reportRef.current;
+      const dataUrl = await toPng(node, {
+        pixelRatio: 2,
         backgroundColor: "#ffffff",
-        useCORS: true,
-        windowWidth: 794, // A4 width @ 96dpi
+        cacheBust: true,
+        width: node.scrollWidth,
+        height: node.scrollHeight,
       });
+
+      // Get pixel dimensions
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise((res) => { img.onload = res; });
 
       const pdf = new jsPDF("p", "mm", "a4");
       const pageW = pdf.internal.pageSize.getWidth();
       const pageH = pdf.internal.pageSize.getHeight();
       const imgW = pageW;
-      const imgH = (canvas.height * imgW) / canvas.width;
+      const imgH = (img.height * imgW) / img.width;
 
       let heightLeft = imgH;
       let position = 0;
-      const img = canvas.toDataURL("image/png");
-      pdf.addImage(img, "PNG", 0, position, imgW, imgH);
+      pdf.addImage(dataUrl, "PNG", 0, position, imgW, imgH);
       heightLeft -= pageH;
       while (heightLeft > 0) {
         position -= pageH;
         pdf.addPage();
-        pdf.addImage(img, "PNG", 0, position, imgW, imgH);
+        pdf.addImage(dataUrl, "PNG", 0, position, imgW, imgH);
         heightLeft -= pageH;
       }
       pdf.save(`relatorio-${video.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.pdf`);
       toast.success("Relatório gerado");
     } catch (e: any) {
+      console.error("PDF error:", e);
       toast.error(e.message ?? "Falha ao gerar PDF");
     } finally {
       setGenerating(false);
